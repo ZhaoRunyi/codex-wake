@@ -43,3 +43,7 @@ requirement and its client-lease/idle daemon update policy.
 Watcher state and calibration evidence live under `${CODEX_HOME:-$HOME/.codex}/wakes` and are not
 stored in the skill. Never commit credentials, probe commands, job IDs, raw output, thread IDs, or
 wake logs.
+
+## Private Git inbox
+
+Two machines can use a private Git repository for directed notifications. The receiving Codex thread can arm its existing wake service with the optional adapter in [cross-agent](https://github.com/ZhaoRunyi/cross-agent). The adapter watches only the local role's notification ref. The receiving agent reconciles tasks and advances its cursor after processing the captured tip. Confirm delivery in the original thread. A peer using another client needs a session adapter for that client.
