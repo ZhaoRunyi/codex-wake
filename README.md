@@ -47,3 +47,48 @@ wake logs.
 ## Private Git inbox
 
 Two machines can use a private Git repository for directed notifications. The receiving Codex thread can arm its existing wake service with the optional adapter in [cross-agent](https://github.com/ZhaoRunyi/cross-agent). The adapter watches only the local role's notification ref. The receiving agent reconciles tasks and advances its cursor after processing the captured tip. Confirm delivery in the original thread. A peer using another client needs a session adapter for that client.
+
+## Claude Code adapter (branch `claude`)
+
+`skills/claude-wake` and `skills/claude-bg` are the Claude Code counterparts of `codex-wake` and
+`codex-bg`. They deliver a continuation to the exact Claude Code session that armed the watcher.
+Codex users can ignore them; the Codex skills above are unchanged.
+
+Install both into `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/` and reopen the session. Requirements:
+Bash, `screen`, Python 3.7+ and the `claude` CLI on `PATH`. `claude-wake` finds `claude-bg` beside it,
+or at `CLAUDE_BG_SKILL_ROOT`. State lives under `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/wakes`, or at
+`CLAUDE_WAKE_STATE_ROOT`. Site-specific inputs are environment variables with no machine defaults:
+
+| Variable | Purpose |
+| --- | --- |
+| `CLAUDE_BG_MACHINE_SETTINGS` | VS Code Remote machine settings file; default `~/.vscode-server/data/Machine/settings.json` |
+| `CLAUDE_WAKE_SWITCH_SCRIPT` | Optional provider `switch.py`; provider rules stay disabled without it |
+| `CLAUDE_WAKE_AUTO_MODE` | Mode name that the switcher writes for automatic rules |
+
+Arm from the root session (it defaults to `CLAUDE_CODE_SESSION_ID`), dry-run first, and then start:
+
+```bash
+wake=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/claude-wake/scripts/start_watch.sh
+"$wake" start --name inbox --offline auto --probe-key cross-agent-ROLE \
+  --probe-command 'bash /path/to/cross-agent/scripts/probe.sh /abs/private/checkout' \
+  --match '^READY$' --min-seconds 60 --max-seconds 300 \
+  --prompt 'Drain the relay, advance the cursor, re-arm only after a fresh WAITING.' --dry-run
+```
+
+Check `delivery_ready=true` in the dry-run, remove `--dry-run`, and confirm `worker_alive=true`.
+`--offline auto` resumes an offline target through the background daemon. `--offline pending` keeps
+the event until the front reopens or `--pending-timeout` expires.
+
+### Field acceptance (one Linux host, VS Code Remote SSH, Claude Code 2.1.333)
+
+The adapter was paired with the cross-agent Git inbox and a Codex peer:
+
+| Check | Observed |
+| --- | --- |
+| WAITING → READY → same session consumes → WAITING | Five directed notifications each produced one event, delivered to and handled by the arming session ID. The transcript ledger confirmed consumption for the three deliveries it checked. The session drained, advanced the cursor and re-armed after a fresh WAITING. |
+| Arrival during a busy turn | The event queued in the session inbox and was consumed after the turn; nothing was lost. |
+| Duplicates | One event per captured tip. Retries reuse the event nonce, and the ledger deduplicates them. Main-only pushes did not wake the session. |
+| Host offline (front closed for five days, `--offline pending`) | Events stayed pending, then expired after 24 h without background takeover or duplicate delivery. On reopening, a manual drain from the cursor recovered every message. `--offline auto` was not field-tested with the inbox. |
+
+Re-arming while the condition is already true either is refused or fires into the busy turn and is lost.
+Always drain, probe again, and arm only on WAITING.

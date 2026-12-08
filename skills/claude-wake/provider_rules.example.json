@@ -1,0 +1,25 @@
+{
+  "enabled": true,
+  "rules": [
+    {
+      "when": {"event": "usage_limit", "limit_kind": "five_hour"},
+      "from": "primary",
+      "to": "fallback",
+      "return_when": "reset_passed",
+      "verify": true,
+      "min_dwell_seconds": 300,
+      "restart_background": true,
+      "enabled": true
+    },
+    {
+      "when": {"event": "usage_limit", "limit_kind": "weekly"},
+      "from": "primary",
+      "to": "fallback",
+      "return_when": "reset_passed",
+      "verify": true,
+      "min_dwell_seconds": 300,
+      "restart_background": true,
+      "enabled": true
+    }
+  ]
+}
